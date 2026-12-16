@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: duckstore
+      POSTGRES_USER: ${DB_USER:-duckstore}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-duckstore}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - duckstore-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-duckstore} -d duckstore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/duckstore
+      DB_USER: ${DB_USER:-duckstore}
+      DB_PASSWORD: ${DB_PASSWORD:-duckstore}
+      # "demo" loads 20 sample ducks on start-up; set SPRING_PROFILES_ACTIVE= (empty) for an empty warehouse.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  duckstore-data:

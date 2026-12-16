@@ -1,0 +1,20 @@
+# Build output
+target/
+*.class
+*.log
+
+# IDEs and editors
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+
+# Local configuration and secrets
+.env
+*.local.yml
+
+# AI assistant state
+.claude/
