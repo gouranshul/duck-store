@@ -2,8 +2,8 @@
 
 A warehouse for rubber ducks and an order-pricing API, built for the Digital Harbor coding exercise (v2).
 
-- **Backend:** Java 21, Spring Boot 4.1, PostgreSQL 16 (this repository, `backend/`)
-- **Frontend:** React warehouse UI (to follow in `frontend/`)
+- **Backend:** Java 21, Spring Boot 4.1, PostgreSQL 16 (`backend/`)
+- **Frontend:** React 19, TypeScript, Vite, TanStack Query, React Hook Form + Zod (`frontend/`): the warehouse UI. The store module is API only, as the brief asks.
 
 The design decisions behind every ambiguity in the brief are in [`docs/adr/`](docs/adr), one short record each.
 
@@ -17,7 +17,7 @@ You need **Docker** (Docker Desktop on Windows or macOS).
 docker compose up --build
 ```
 
-This starts PostgreSQL and the backend on **http://localhost:8080**, loaded with 20 demo ducks. Red Large and Yellow Small each have two lots at different prices, so the cheapest-lot-first quote can be tried straight away.
+This starts PostgreSQL, the backend and the UI. Open **http://localhost:3000** for the warehouse; the API is on **http://localhost:8080** (and also under `/api` on port 3000). The warehouse starts with 20 demo ducks. Red Large and Yellow Small each have two lots at different prices, so the cheapest-lot-first quote can be tried straight away.
 
 - Empty warehouse instead: `SPRING_PROFILES_ACTIVE= docker compose up --build`
 - Stop: `docker compose down` · stop and delete the data: `docker compose down -v`
@@ -30,7 +30,13 @@ cd backend
 DB_URL=jdbc:postgresql://localhost:5432/duckstore DB_USER=duckstore DB_PASSWORD=duckstore mvn spring-boot:run
 ```
 
-Flyway creates the schema on start-up.
+Flyway creates the schema on start-up. Then the UI in development mode (Node 22):
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:3000, proxies /api to http://localhost:8080
+```
 
 ## Test it
 
@@ -54,6 +60,24 @@ To run the end-to-end tests against an existing PostgreSQL instead of Docker, se
 | `ArchitectureTest` | Domain code imports no framework; Store reads the Warehouse only through its port; controllers never touch the database |
 | `WarehouseIT` (end-to-end) | Create/merge, 30+ invalid inputs, Idempotency-Key (replay, reuse, 20 concurrent retries), **50 concurrent adds end as one row with the exact sum**, concurrent edits (exactly one wins), ETag/If-Match, read-only fields, duplicate lot, logical delete, listing, paging, 404/405/413/415 |
 | `StoreIT` (end-to-end) | Golden quotes over HTTP, breakdown lines, exact amounts, cheapest-first lots, `duckId`, deleted/empty lots ignored, no stock, insufficient stock, quotes never change stock, input validation |
+
+Frontend (Node 22):
+
+```bash
+cd frontend
+npm ci
+npm test                          # unit and component tests: no backend needed
+npx playwright install chromium   # once
+npm run test:e2e                  # browser tests against the running stack (docker compose up first)
+```
+
+| Suite | What it proves |
+|---|---|
+| `WarehousePage.test.tsx` | Listing with the brief's columns, quantity sort, paging, empty and error states; adding (create and merge), every client validation message, server field errors under the right input, a **double click sends one Idempotency-Key**, a retry after a network failure **reuses the key**, a new key per opening; editing with locked color and size, If-Match, **reload prompt after someone else's change**, duplicate price, duck deleted elsewhere; delete with confirmation, cancel, already deleted, server error |
+| `duckSchema.test.ts`, `client.test.ts` | Form limits matching the backend; Problem Details, non-JSON errors and network failures in the API client; money formatting; UUIDs on non-secure origins |
+| `e2e/warehouse.spec.ts` (Playwright, real browser, real backend and database) | Create then merge, double click adds once, edit survives a reload, stale edit asks to reload then saves, duplicate price refused, delete only after confirmation, sort both ways, invalid input never sent |
+
+Component tests run against an in-memory fake of the API (MSW) that follows the backend's rules; the browser tests use the real thing.
 
 Load test (optional): [`load-test/k6-ducks.js`](load-test/k6-ducks.js) runs concurrent adds and quotes, then checks the merge rule held.
 
@@ -211,6 +235,7 @@ Destination rates are configuration (`duckstore.pricing` in `application.yml`) a
 | Country format | ISO 3166-1 alpha-2, case-insensitive; `USA` accepted | [8](docs/adr/0008-input-and-errors.md) |
 | Packages per order | One package type and one protection set | [8](docs/adr/0008-input-and-errors.md) |
 | Data model | One `duck` table; each row is a lot | [2](docs/adr/0002-single-duck-table.md) |
+| Frontend structure, retries, stale edits | One form; one key per dialog; reload prompt on 412 | [9](docs/adr/0009-frontend.md) |
 
 The thresholds create price cliffs: 101 ducks can cost less than 100. This is implemented as specified; a real business might use tiered discounts.
 
@@ -263,7 +288,27 @@ Every response carries `X-Request-Id`; the same id is the `traceId` in errors an
 
 ---
 
-## Architecture
+## Frontend
+
+```
+frontend/src
+├─ api/            client.ts (fetch + Problem Details -> ApiError), ducks.ts (typed calls), types.ts
+├─ components/     Modal, ConfirmDialog, Notice, Pagination: shared, no duck knowledge
+├─ features/ducks/ WarehousePage, DuckTable, DuckForm (one form for add and edit), Add/Edit/Delete dialogs,
+│                  duckSchema (Zod, same limits as the backend), useDucks (TanStack Query hooks)
+└─ lib/            formatting, UUIDs
+```
+
+- **One form for add and edit** (`DuckForm`), as the brief asks: in edit mode color and size are shown but locked.
+- **Server state in TanStack Query.** Every change refreshes the listing, so sorting and paging stay correct.
+- **Errors where they belong.** The server's field errors appear under the matching input; a stale edit (412) offers "Reload the latest values"; a price clash (409) is explained on the price field; a duck deleted elsewhere closes the dialog with a message.
+- **Safe adds.** Each opening of the Add dialog gets one `Idempotency-Key`, reused for retries and double clicks, so a duck is never added twice by accident.
+- **Accessible.** Labelled fields with `aria-invalid` and linked messages, focus moves into dialogs and back, Escape closes, `aria-sort` on the quantity column, errors announced with `role="alert"`.
+- **Same origin.** Vite (development) and NGINX (Docker) forward `/api` to the backend, so there is no CORS to configure.
+
+---
+
+## Backend architecture
 
 ```
 backend/src/main/java/com/dh/duckstore
