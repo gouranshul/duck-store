@@ -1,8 +1,8 @@
 # Shortcuts. Everything also works with the plain commands shown in README.md.
 
-.PHONY: up down reset test test-unit logs
+.PHONY: up down reset test test-unit test-ui test-ui-e2e logs
 
-up:            ## Start PostgreSQL and the backend (with demo data) on http://localhost:8080
+up:            ## Start PostgreSQL, the backend (:8080, demo data) and the UI (http://localhost:3000)
 	docker compose up --build -d
 
 down:          ## Stop everything, keep the data
@@ -17,5 +17,11 @@ logs:
 test-unit:     ## Unit, invariant and architecture tests (no Docker needed)
 	cd backend && mvn test
 
-test:          ## All tests, including end-to-end tests against PostgreSQL in Docker
+test:          ## All backend tests, including end-to-end tests against PostgreSQL in Docker
 	cd backend && mvn verify
+
+test-ui:       ## Frontend unit and component tests
+	cd frontend && npm ci && npm test
+
+test-ui-e2e:   ## Browser tests against the running stack (run `make up` first)
+	cd frontend && npx playwright install chromium && npm run test:e2e
