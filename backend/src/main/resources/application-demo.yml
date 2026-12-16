@@ -1,0 +1,2 @@
+# Demo profile: DemoDataLoader inserts demo ducks (demo/demo-seed.sql) at start-up.
+# The seed is not a Flyway migration, so switching the profile on and off never breaks start-up.
