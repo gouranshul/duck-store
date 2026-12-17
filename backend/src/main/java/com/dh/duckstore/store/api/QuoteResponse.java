@@ -26,9 +26,7 @@ public record QuoteResponse(RequestEcho request,
                             BigDecimal total) {
 
     /** The order as it was priced, after normalisation ("usa" becomes "US"). */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record RequestEcho(String color, String size, int quantity, String country, String shippingMode,
-                              Integer duckId) {
+    public record RequestEcho(String color, String size, int quantity, String country, String shippingMode) {
     }
 
     public record LotLine(int duckId, int quantity, BigDecimal unitPrice) {
@@ -44,7 +42,7 @@ public record QuoteResponse(RequestEcho request,
         QuoteCommand request = quote.request();
         return new QuoteResponse(
                 new RequestEcho(request.color().label(), request.size().label(), request.quantity(),
-                        request.country().value(), request.shippingMode().label(), request.duckId()),
+                        request.country().value(), request.shippingMode().label()),
                 quote.packageType().label(),
                 quote.protections().stream().map(Protection::label).toList(),
                 "USD",

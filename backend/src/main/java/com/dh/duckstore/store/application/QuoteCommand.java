@@ -7,9 +7,8 @@ import com.dh.duckstore.warehouse.domain.Size;
 
 import java.util.Objects;
 
-/** A validated quote request. {@code duckId} is optional: when set, only that lot is used. */
-public record QuoteCommand(Color color, Size size, int quantity, CountryCode country, ShippingMode shippingMode,
-                           Integer duckId) {
+/** A validated quote request. It carries no price: prices come from the warehouse lots. */
+public record QuoteCommand(Color color, Size size, int quantity, CountryCode country, ShippingMode shippingMode) {
 
     public QuoteCommand {
         Objects.requireNonNull(color, "color");

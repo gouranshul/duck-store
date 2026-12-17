@@ -117,51 +117,6 @@ class StoreIT extends EndToEndTestBase {
         }
 
         @Test
-        void a_duck_id_pins_the_quote_to_one_lot() {
-            int expensive = givenDuck("Red", "Large", "12.00", 200);
-            givenDuck("Red", "Large", "10.00", 100);
-
-            Response response = quote("""
-                    {"color":"Red","size":"Large","quantity":150,"country":"DE","shippingMode":"Sea","duckId":%d}"""
-                    .formatted(expensive));
-
-            assertThat(response.body().get("lots")).hasSize(1);
-            assertThat(response.body().get("baseCost").asString()).isEqualTo("1800.00");
-            assertThat(response.body().get("request").get("duckId").asInt()).isEqualTo(expensive);
-        }
-
-        @Test
-        void a_pinned_lot_must_hold_enough_on_its_own() {
-            givenDuck("Red", "Large", "12.00", 200);
-            int cheap = givenDuck("Red", "Large", "10.00", 100);
-
-            Response response = quote("""
-                    {"color":"Red","size":"Large","quantity":150,"country":"DE","shippingMode":"Sea","duckId":%d}"""
-                    .formatted(cheap));
-
-            assertProblem(response, 409, "INSUFFICIENT_STOCK");
-        }
-
-        @Test
-        void a_pinned_duck_of_another_color_or_size_is_400() {
-            int green = givenDuck("Green", "Large", "10.00", 100);
-            Response response = quote("""
-                    {"color":"Red","size":"Large","quantity":1,"country":"DE","shippingMode":"Sea","duckId":%d}"""
-                    .formatted(green));
-            assertProblem(response, 400, "DUCK_MISMATCH");
-        }
-
-        @Test
-        void a_pinned_duck_that_is_deleted_or_missing_is_404() {
-            int id = givenDuck("Red", "Large", "10.00", 100);
-            delete(id);
-            String body = """
-                    {"color":"Red","size":"Large","quantity":1,"country":"DE","shippingMode":"Sea","duckId":%d}""";
-            assertProblem(quote(body.formatted(id)), 404, "DUCK_NOT_FOUND");
-            assertProblem(quote(body.formatted(777777)), 404, "DUCK_NOT_FOUND");
-        }
-
-        @Test
         void deleted_and_empty_lots_are_never_used() {
             int deleted = givenDuck("Red", "Large", "1.00", 1000);
             delete(deleted);
@@ -246,7 +201,8 @@ class StoreIT extends EndToEndTestBase {
                 "unknown color      | {\"color\":\"Pink\",\"size\":\"Large\",\"quantity\":1,\"country\":\"US\",\"shippingMode\":\"Sea\"}      | color",
                 "unknown size       | {\"color\":\"Red\",\"size\":\"Huge\",\"quantity\":1,\"country\":\"US\",\"shippingMode\":\"Sea\"}        | size",
                 "negative duckId    | {\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"country\":\"US\",\"shippingMode\":\"Sea\",\"duckId\":-1} | duckId",
-                "price is not input | {\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"country\":\"US\",\"shippingMode\":\"Sea\",\"price\":1} | price"
+                "price is not input | {\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"country\":\"US\",\"shippingMode\":\"Sea\",\"price\":1} | price",
+                "lot is not input   | {\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"country\":\"US\",\"shippingMode\":\"Sea\",\"duckId\":1} | duckId"
         })
         void rejects_invalid_orders(String name, String body, String field) {
             givenDuck("Red", "Large", "1.00", 10);

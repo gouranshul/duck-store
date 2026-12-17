@@ -385,13 +385,9 @@ class Fuzzer:
         mode = self.rnd.choice(MODES)
         body = {"color": color, "size": self.rnd.choice([size, size.lower()]), "quantity": qty, "country": country,
                 "shippingMode": self.rnd.choice([mode, mode.upper()])}
-        pinned = None
-        if lots and self.rnd.random() < 0.2:
-            pinned = self.rnd.choice(lots)
-            body["duckId"] = pinned[0]
         req = ("POST /quotes", body)
         s, h, b = self.api.send("POST", "/api/v1/store/quotes", body)
-        status, want = expected_quote([pinned] if pinned else lots, color, size, qty, country, mode)
+        status, want = expected_quote(lots, color, size, qty, country, mode)
         if status != 200:
             self.check_problem(req, s, h, b, status, {want})
             self.bump("quote_" + want.lower())

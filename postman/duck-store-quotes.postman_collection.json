@@ -128,62 +128,6 @@
           ]
         },
         {
-          "name": "Pinned to one lot with duckId  \u2192  6372.00",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/store/quotes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "store",
-                "quotes"
-              ]
-            },
-            "description": "Same order, priced only from duck 3 (Red Large at 12.00).\n\nExpected total: **6372.00 USD**.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"Large\",\n  \"quantity\": 150,\n  \"country\": \"IN\",\n  \"shippingMode\": \"Air\",\n  \"duckId\": 3\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                  "const q = pm.response.json();",
-                  "pm.test('total is 6372.00 USD', () => pm.expect(q.total.toFixed(2)).to.eql('6372.00'));",
-                  "pm.test('package is Wood', () => pm.expect(q.packageType).to.eql(\"Wood\"));",
-                  "pm.test('protections', () => pm.expect(q.protections).to.eql([\"Polystyrene balls\"]));",
-                  "pm.test('breakdown lines', () => pm.expect(q.breakdown.map(l => l.rule)).to.eql([\"BASE_COST\", \"VOLUME_DISCOUNT\", \"PACKAGE_WOOD\", \"DESTINATION_IN\", \"SHIPPING_AIR\"]));",
-                  "pm.test('base cost is 1800.00', () => pm.expect(q.baseCost).to.eql(1800.00));",
-                  "pm.test('lots used', () => pm.expect(q.lots.map(l => [l.duckId, l.quantity])).to.eql([[3, 150]]));",
-                  "pm.test('total = exact sum of lines, rounded once', () => {",
-                  "  const sum = q.breakdown.reduce((s, l) => s + l.amount, 0);",
-                  "  pm.expect(Math.abs(Math.round(sum * 100) / 100 - q.total)).to.be.below(0.005);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Air over 1000 units \u00b7 bulk reduction \u00b7 'usa' alias  \u2192  37067.04",
           "request": {
             "method": "POST",
@@ -675,54 +619,6 @@
           ]
         },
         {
-          "name": "Pinned lot too small \u2192 409",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/store/quotes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "store",
-                "quotes"
-              ]
-            },
-            "description": "Duck 2 holds 100; the other lot is not used when duckId is set.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"Large\",\n  \"quantity\": 150,\n  \"country\": \"IN\",\n  \"shippingMode\": \"Air\",\n  \"duckId\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('409', () => pm.response.to.have.status(409));",
-                  "const p = pm.response.json();",
-                  "pm.test('code INSUFFICIENT_STOCK', () => pm.expect(p.code).to.eql('INSUFFICIENT_STOCK'));",
-                  "pm.test('Problem Details', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'); pm.expect(p.traceId).to.be.a('string'); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "No stock for color and size \u2192 404 NO_STOCK",
           "request": {
             "method": "POST",
@@ -771,7 +667,7 @@
           ]
         },
         {
-          "name": "Unknown duckId \u2192 404 DUCK_NOT_FOUND",
+          "name": "duckId is not input \u2192 400",
           "request": {
             "method": "POST",
             "header": [
@@ -792,58 +688,10 @@
                 "quotes"
               ]
             },
-            "description": "",
+            "description": "The order cannot choose a lot; cheapest first always applies.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"Large\",\n  \"quantity\": 1,\n  \"country\": \"IN\",\n  \"shippingMode\": \"Air\",\n  \"duckId\": 99999\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('404', () => pm.response.to.have.status(404));",
-                  "const p = pm.response.json();",
-                  "pm.test('code DUCK_NOT_FOUND', () => pm.expect(p.code).to.eql('DUCK_NOT_FOUND'));",
-                  "pm.test('Problem Details', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'); pm.expect(p.traceId).to.be.a('string'); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "duckId of another color \u2192 400 DUCK_MISMATCH",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/store/quotes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "store",
-                "quotes"
-              ]
-            },
-            "description": "Duck 6 is Green XLarge.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"Large\",\n  \"quantity\": 1,\n  \"country\": \"IN\",\n  \"shippingMode\": \"Air\",\n  \"duckId\": 6\n}",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"Large\",\n  \"quantity\": 1,\n  \"country\": \"IN\",\n  \"shippingMode\": \"Air\",\n  \"duckId\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -859,7 +707,7 @@
                 "exec": [
                   "pm.test('400', () => pm.response.to.have.status(400));",
                   "const p = pm.response.json();",
-                  "pm.test('code DUCK_MISMATCH', () => pm.expect(p.code).to.eql('DUCK_MISMATCH'));",
+                  "pm.test('code VALIDATION_FAILED', () => pm.expect(p.code).to.eql('VALIDATION_FAILED'));",
                   "pm.test('Problem Details', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'); pm.expect(p.traceId).to.be.a('string'); });"
                 ]
               }

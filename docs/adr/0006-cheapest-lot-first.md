@@ -6,7 +6,7 @@
 The merge rule only merges equal prices, so Red Large can be stocked at 10.00 and at 12.00. An order carries no price.
 
 ## Decision
-Fill the order from the cheapest active lot first, then the next cheapest (ties broken by id). Base cost = sum of (lot quantity x lot unit price). An optional `duckId` prices from one lot only. Behind a `LotAllocationStrategy` interface, so the policy is replaceable by one class.
+Fill the order from the cheapest active lot first, then the next cheapest (ties broken by id). Base cost = sum of (lot quantity x lot unit price). The order cannot choose a lot: like price, lot selection is not customer input (brief 3a), and a `duckId` in the request is rejected as an unknown field. Behind a `LotAllocationStrategy` interface, so the policy is replaceable by one class.
 
 ## Alternatives considered
 - **Oldest lot first (FIFO).** Merging new stock into an existing row makes its creation date meaningless, and the customer cannot predict the price.

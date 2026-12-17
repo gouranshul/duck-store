@@ -7,7 +7,6 @@ import com.dh.duckstore.warehouse.domain.Size;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Optional;
 
 @Component
 class JdbcDuckCatalog implements DuckCatalog {
@@ -21,10 +20,5 @@ class JdbcDuckCatalog implements DuckCatalog {
     @Override
     public List<Duck> activeLots(Color color, Size size) {
         return ducks.findActiveLots(color, size);
-    }
-
-    @Override
-    public Optional<Duck> activeDuck(int id) {
-        return ducks.findActive(id);
     }
 }

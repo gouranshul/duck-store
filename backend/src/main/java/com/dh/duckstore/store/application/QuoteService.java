@@ -1,8 +1,5 @@
 package com.dh.duckstore.store.application;
 
-import com.dh.duckstore.shared.error.DomainException;
-import com.dh.duckstore.shared.error.ErrorCode;
-import com.dh.duckstore.shared.error.FieldErrorItem;
 import com.dh.duckstore.store.domain.PackageType;
 import com.dh.duckstore.store.lots.Lot;
 import com.dh.duckstore.store.lots.LotAllocation;
@@ -64,18 +61,7 @@ public class QuoteService {
     }
 
     private List<Lot> lotsFor(QuoteCommand command) {
-        if (command.duckId() == null) {
-            return catalog.activeLots(command.color(), command.size()).stream().map(QuoteService::toLot).toList();
-        }
-        Duck duck = catalog.activeDuck(command.duckId()).orElseThrow(() -> new DomainException(
-                ErrorCode.DUCK_NOT_FOUND, "Duck " + command.duckId() + " does not exist"));
-        if (duck.color() != command.color() || duck.size() != command.size()) {
-            throw new DomainException(ErrorCode.DUCK_MISMATCH,
-                    "Duck " + duck.id() + " is " + duck.color().label() + " " + duck.size().label()
-                            + ", not " + command.color().label() + " " + command.size().label(),
-                    List.of(new FieldErrorItem("duckId", "must refer to a duck of the requested color and size")));
-        }
-        return List.of(toLot(duck));
+        return catalog.activeLots(command.color(), command.size()).stream().map(QuoteService::toLot).toList();
     }
 
     private static Lot toLot(Duck duck) {

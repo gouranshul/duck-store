@@ -11,7 +11,6 @@ public enum ErrorCode {
     INVALID_PARAMETER(400, "Invalid parameter"),
     IDEMPOTENCY_KEY_REQUIRED(400, "Idempotency key required"),
     INVALID_PRECONDITION(400, "Invalid If-Match header"),
-    DUCK_MISMATCH(400, "Duck does not match the order"),
     NOT_FOUND(404, "Not found"),
     DUCK_NOT_FOUND(404, "Duck not found"),
     NO_STOCK(404, "No stock"),

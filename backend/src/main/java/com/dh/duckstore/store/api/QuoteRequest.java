@@ -11,21 +11,18 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 
 /**
  * Body of POST /api/v1/store/quotes. The order carries no price: prices come from the warehouse.
  *
  * @param country ISO 3166-1 alpha-2 code, case-insensitive ("US", "BO", "IN"); "USA" also accepted
- * @param duckId  optional: price from this one lot only
  */
 public record QuoteRequest(
         @NotNull @OneOf(Color.class) String color,
         @NotNull @OneOf(Size.class) String size,
         @NotNull @Min(1) @Max(QuoteRequest.MAX_QUANTITY) Integer quantity,
         @NotBlank @IsoCountry String country,
-        @NotNull @OneOf(ShippingMode.class) String shippingMode,
-        @Positive Integer duckId) {
+        @NotNull @OneOf(ShippingMode.class) String shippingMode) {
 
     static final long MAX_QUANTITY = 1_000_000;
 
@@ -35,7 +32,6 @@ public record QuoteRequest(
                 Labeled.parseOrThrow(Size.class, size),
                 quantity,
                 CountryCode.parse(country).orElseThrow(),
-                Labeled.parseOrThrow(ShippingMode.class, shippingMode),
-                duckId);
+                Labeled.parseOrThrow(ShippingMode.class, shippingMode));
     }
 }

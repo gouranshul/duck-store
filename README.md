@@ -59,7 +59,7 @@ To run the end-to-end tests against an existing PostgreSQL instead of Docker, se
 | `CountryCodeTest`, `PricingPropertiesTest` | Country parsing; a bad pricing configuration stops start-up |
 | `ArchitectureTest` | Domain code imports no framework; Store reads the Warehouse only through its port; controllers never touch the database |
 | `WarehouseIT` (end-to-end) | Create/merge, 30+ invalid inputs, Idempotency-Key (replay, reuse, 20 concurrent retries), **50 concurrent adds end as one row with the exact sum**, concurrent edits (exactly one wins), ETag/If-Match, read-only fields, duplicate lot, logical delete, listing, paging, 404/405/413/415 |
-| `StoreIT` (end-to-end) | Golden quotes over HTTP, breakdown lines, exact amounts, cheapest-first lots, `duckId`, deleted/empty lots ignored, no stock, insufficient stock, quotes never change stock, input validation |
+| `StoreIT` (end-to-end) | Golden quotes over HTTP, breakdown lines, exact amounts, cheapest-first lots, deleted/empty lots ignored, no stock, insufficient stock, quotes never change stock, input validation |
 
 Frontend (Node 22):
 
@@ -142,7 +142,7 @@ curl -i -X DELETE http://localhost:8080/api/v1/ducks/2
 
 ### Store: quote an order
 
-A ready Postman collection with 22 requests and built-in tests is in [`postman/duck-store-quotes.postman_collection.json`](postman/duck-store-quotes.postman_collection.json). Import it, then run it with the Collection Runner against a fresh demo database. From the command line: `npx newman run postman/duck-store-quotes.postman_collection.json`.
+A ready Postman collection with 19 requests and built-in tests is in [`postman/duck-store-quotes.postman_collection.json`](postman/duck-store-quotes.postman_collection.json). Import it, then run it with the Collection Runner against a fresh demo database. From the command line: `npx newman run postman/duck-store-quotes.postman_collection.json`.
 
 The order carries no price; the price comes from the warehouse.
 
@@ -171,8 +171,6 @@ curl -s -X POST http://localhost:8080/api/v1/store/quotes \
   "total": 6060.00
 }
 ```
-
-Optional `"duckId": 7` prices the order from that one lot only.
 
 ---
 
@@ -239,7 +237,7 @@ Destination rates are configuration (`duckstore.pricing` in `application.yml`) a
 | Percentages from the base cost or the running total? | Base cost | [3](docs/adr/0003-pricing-fixed-base.md) |
 | When and how to round? | Only the total, once, HALF_UP; lines are exact | [4](docs/adr/0004-rounding.md) |
 | Price is a `Double`, but the merge rule compares prices | `NUMERIC(10,2)` and `BigDecimal`; at most 2 decimals accepted | [1](docs/adr/0001-stack-java-spring-boot-postgresql.md) |
-| Several prices for one color and size? | Cheapest lot first; optional `duckId` | [6](docs/adr/0006-cheapest-lot-first.md) |
+| Several prices for one color and size? | Cheapest lot first | [6](docs/adr/0006-cheapest-lot-first.md) |
 | Does a quote reduce stock? | No; it is a quote, safe to repeat | [5](docs/adr/0005-quote-not-order.md) |
 | "More than 100", "exceeds 1000" | Strictly greater: 101 and 1001 | [8](docs/adr/0008-input-and-errors.md) |
 | Air reduction over 1000 units | 15% off the whole air charge | [8](docs/adr/0008-input-and-errors.md) |
@@ -281,13 +279,12 @@ Every error has the same shape ([RFC 9457](https://www.rfc-editor.org/rfc/rfc945
 | `INVALID_PARAMETER` | 400 | Bad `sort`, `page`, `size` or path id |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Add without a UUID `Idempotency-Key` |
 | `INVALID_PRECONDITION` | 400 | `If-Match` is not one quoted ETag or `*` |
-| `DUCK_MISMATCH` | 400 | `duckId` is another color or size than the order |
 | `DUCK_NOT_FOUND` | 404 | No active duck with that id |
 | `NO_STOCK` | 404 | No active stock for that color and size |
 | `NOT_FOUND` | 404 | Unknown path |
 | `METHOD_NOT_ALLOWED` | 405 | Wrong HTTP method (see `Allow`) |
 | `DUPLICATE_LOT` | 409 | Edit to a unit price another active lot already has |
-| `INSUFFICIENT_STOCK` | 409 | Order larger than all active stock (or the pinned lot) |
+| `INSUFFICIENT_STOCK` | 409 | Order larger than all active stock |
 | `STALE_VERSION` | 412 | `If-Match` no longer matches: reload and retry |
 | `PAYLOAD_TOO_LARGE` | 413 | Body over 16 KB |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body not sent as `application/json` |
