@@ -9,11 +9,30 @@ The design decisions behind every ambiguity in the brief are in [`docs/adr/`](do
 
 ---
 
+## Prerequisites
+
+Only Docker is needed to run the app. Everything else is needed only for the task in its row.
+
+| To… | You need |
+|---|---|
+| Get the code | Git |
+| **Run the app** (recommended) | **Docker** with Compose v2: Docker Desktop on Windows or macOS, Docker Engine on Linux. Docker Desktop must be running. |
+| Run without Docker | JDK 21, Maven 3.9+, PostgreSQL 16, Node 22 with npm 10 |
+| Backend tests (`mvn verify`) | JDK 21, Maven 3.9+, Docker running (end-to-end tests start PostgreSQL with Testcontainers) |
+| Frontend tests | Node 22 with npm 10; for browser tests, Chromium via `npx playwright install chromium` |
+| Randomised API test | Python 3.10+ (standard library only) |
+| Quote collection | Postman, or Newman via `npx newman` |
+| Load test (optional) | k6 |
+
+Ports **3000** (UI), **8080** (API) and **5432** (PostgreSQL) must be free. To use other ports, copy `.env.example` to `.env` and change `UI_PORT`, `APP_PORT` or `DB_PORT`.
+
+---
+
 ## Run it
 
-You need **Docker** (Docker Desktop on Windows or macOS).
-
 ```bash
+git clone <repository-url> duck-store
+cd duck-store
 docker compose up --build
 ```
 
@@ -29,6 +48,8 @@ Run without Docker (JDK 21, Maven, and a PostgreSQL 16 database you have created
 cd backend
 DB_URL=jdbc:postgresql://localhost:5432/duckstore DB_USER=duckstore DB_PASSWORD=duckstore mvn spring-boot:run
 ```
+
+On Windows PowerShell, set the variables first: `$env:DB_URL="jdbc:postgresql://localhost:5432/duckstore"; $env:DB_USER="duckstore"; $env:DB_PASSWORD="duckstore"; mvn spring-boot:run`.
 
 Flyway creates the schema on start-up. Then the UI in development mode (Node 22):
 
