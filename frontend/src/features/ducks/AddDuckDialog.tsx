@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { Duck } from '../../api/types';
 import { Modal } from '../../components/Modal';
@@ -23,23 +23,33 @@ export function AddDuckDialog({ onClose, onAdded }: AddDuckDialogProps) {
   const [error, setError] = useState<ApiError | null>(null);
   const add = useAddDuck();
   const defaultValues = useMemo(() => EMPTY, []);
+  // Locks synchronously on submit, so a double click sends one request (the shared key would make a
+  // second one harmless anyway).
+  const inFlight = useRef(false);
+  const [locked, setLocked] = useState(false);
 
   return (
-    <Modal title="Add duck" onClose={onClose} busy={add.isPending}>
+    <Modal title="Add duck" onClose={onClose} busy={locked}>
       <DuckForm
         mode="add"
         defaultValues={defaultValues}
-        submitting={add.isPending}
+        submitting={locked}
         error={error}
         onCancel={onClose}
         onSubmit={(duck) => {
-          if (add.isPending) {
+          if (inFlight.current) {
             return;
           }
+          inFlight.current = true;
+          setLocked(true);
           setError(null);
           add.mutate(
             { duck, idempotencyKey },
             {
+              onSettled: () => {
+                inFlight.current = false;
+                setLocked(false);
+              },
               onSuccess: onAdded,
               onError: (e) => {
                 if (e.code === 'IDEMPOTENCY_KEY_REUSED') {

@@ -415,3 +415,57 @@ describe('Deleting ducks', () => {
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent('The database is unavailable');
   });
 });
+
+describe('Edit dialog while a request is in flight', () => {
+  it('locks the fields during a reload, so typing cannot be overwritten', async () => {
+    seed();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.get(`${API}/ducks/:id`, async () => {
+      await gate;
+      return undefined;
+    }));
+    const user = renderApp();
+    await screen.findByRole('cell', { name: '10,000' });
+    await user.click(screen.getByRole('button', { name: 'Edit duck 2' }));
+    state.ducks[1]!.version = 1;
+    await user.click(within(dialog()).getByRole('button', { name: 'Save changes' }));
+    await user.click(await within(dialog()).findByRole('button', { name: 'Reload the latest values' }));
+
+    expect(within(dialog()).getByLabelText('Quantity in stock')).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: /Sav/ })).toBeDisabled();
+
+    release();
+    await waitFor(() => expect(within(dialog()).getByLabelText('Quantity in stock')).toBeEnabled());
+  });
+});
+
+describe('Double submits', () => {
+  it('a double click on Save changes sends one edit and never reports a false conflict', async () => {
+    seed();
+    const user = renderApp();
+    await screen.findByRole('cell', { name: '10,000' });
+    await user.click(screen.getByRole('button', { name: 'Edit duck 2' }));
+    await user.clear(within(dialog()).getByLabelText('Quantity in stock'));
+    await user.type(within(dialog()).getByLabelText('Quantity in stock'), '42');
+
+    await user.dblClick(within(dialog()).getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved duck #2');
+    expect(state.requests.filter((r) => r.method === 'PUT')).toHaveLength(1);
+    expect(screen.queryByText(/changed by someone else/)).not.toBeInTheDocument();
+  });
+
+  it('a double click on Add duck sends one request', async () => {
+    seed();
+    const user = renderApp();
+    await screen.findByRole('cell', { name: '10,000' });
+    await user.click(screen.getByRole('button', { name: 'Add duck' }));
+    await fillAdd(user, { color: 'Black', size: 'Large', price: '35', qty: '1' });
+
+    await user.dblClick(within(dialog()).getByRole('button', { name: 'Add duck' }));
+
+    await screen.findByRole('status');
+    expect(posts()).toHaveLength(1);
+  });
+});

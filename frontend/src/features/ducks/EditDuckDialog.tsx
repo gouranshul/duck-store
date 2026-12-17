@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import type { Duck } from '../../api/types';
 import { Modal } from '../../components/Modal';
@@ -36,10 +36,30 @@ export function EditDuckDialog({ duck: initial, onClose, onSaved, onGone }: Edit
   const update = useUpdateDuck();
   const reload = useReloadDuck();
   const defaultValues = useMemo(() => valuesOf(duck), [duck]);
-  const busy = update.isPending || reload.isPending;
+  // Set synchronously in the click handler: the form locks in the same event, before the request
+  // starts, so a double click or a keystroke can never slip in between.
+  const inFlight = useRef(false);
+  const [locked, setLocked] = useState(false);
+  const busy = locked;
+  const start = () => {
+    if (inFlight.current) {
+      return false;
+    }
+    inFlight.current = true;
+    setLocked(true);
+    return true;
+  };
+  const finish = () => {
+    inFlight.current = false;
+    setLocked(false);
+  };
 
   const reloadLatest = () => {
+    if (!start()) {
+      return;
+    }
     reload.mutate(duck.id, {
+      onSettled: finish,
       onSuccess: (latest) => {
         setDuck(latest);
         setStale(false);
@@ -60,7 +80,10 @@ export function EditDuckDialog({ duck: initial, onClose, onSaved, onGone }: Edit
 
   return (
     <Modal title={`Edit duck #${duck.id}`} onClose={onClose} busy={busy}>
+      {/* Keyed by version: a reload builds a fresh form from the latest values in the same render that
+          unlocks it, so nothing typed in between can be overwritten. */}
       <DuckForm
+        key={duck.version}
         mode="edit"
         defaultValues={defaultValues}
         submitting={busy}
@@ -68,7 +91,7 @@ export function EditDuckDialog({ duck: initial, onClose, onSaved, onGone }: Edit
         notice={staleNotice}
         onCancel={onClose}
         onSubmit={({ unitPrice, quantity }) => {
-          if (busy) {
+          if (!start()) {
             return;
           }
           setError(null);
@@ -76,6 +99,7 @@ export function EditDuckDialog({ duck: initial, onClose, onSaved, onGone }: Edit
           update.mutate(
             { id: duck.id, version: duck.version, changes: { unitPrice, quantity } },
             {
+              onSettled: finish,
               onSuccess: onSaved,
               onError: (e) => {
                 if (e.code === 'STALE_VERSION') {

@@ -65,7 +65,8 @@ export function DuckForm({ mode, defaultValues, submitting, error, notice, onSub
 
   return (
     <form className="duck-form" noValidate onSubmit={handleSubmit((values) => onSubmit(toValidDuck(values)))}>
-      <div className="form-grid">
+      {/* Locked while saving or reloading, so nothing typed can be overwritten or sent half-way. */}
+      <fieldset className="form-grid" disabled={submitting}>
         <div className="field">
           <label htmlFor={fieldId('color')}>Color</label>
           {locked ? (
@@ -125,7 +126,7 @@ export function DuckForm({ mode, defaultValues, submitting, error, notice, onSub
           />
           <FieldMessage id={errorId('quantity')} message={errors.quantity?.message} />
         </div>
-      </div>
+      </fieldset>
 
       {locked && <p className="hint">Color and size cannot be changed.</p>}
       {!locked && (
