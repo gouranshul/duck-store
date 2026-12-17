@@ -30,7 +30,9 @@ const usd = (n: number) => `${n.toLocaleString('en-US', { minimumFractionDigits:
 
 async function visibleState(page: Page) {
   const sort = (await page.getByRole('columnheader', { name: /quantity/i }).getAttribute('aria-sort')) === 'ascending' ? 'asc' : 'desc';
-  const label = await page.locator('.pagination span').textContent().catch(() => null);
+  // One page of ducks renders no pagination bar: read the label only when it is there (never wait for it).
+  const pager = page.locator('.pagination span');
+  const label = (await pager.count()) > 0 ? await pager.first().textContent() : null;
   const pageIndex = label ? Number(label.match(/Page (\d+)/)![1]) - 1 : 0;
   const rows = await page.locator('tbody tr').evaluateAll((trs) =>
     trs.map((tr) => Array.from(tr.querySelectorAll('td')).slice(0, 5).map((td) => (td as HTMLElement).textContent!.trim())));
