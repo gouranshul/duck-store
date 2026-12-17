@@ -142,6 +142,8 @@ curl -i -X DELETE http://localhost:8080/api/v1/ducks/2
 
 ### Store: quote an order
 
+A ready Postman collection with 22 requests and built-in tests is in [`postman/duck-store-quotes.postman_collection.json`](postman/duck-store-quotes.postman_collection.json). Import it, then run it with the Collection Runner against a fresh demo database. From the command line: `npx newman run postman/duck-store-quotes.postman_collection.json`.
+
 The order carries no price; the price comes from the warehouse.
 
 ```bash
