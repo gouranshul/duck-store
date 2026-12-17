@@ -1,5 +1,7 @@
 # Duck Store
 
+[![CI](https://github.com/gouranshul/duck-store/actions/workflows/ci.yml/badge.svg)](https://github.com/gouranshul/duck-store/actions/workflows/ci.yml)
+
 A warehouse for rubber ducks and an order-pricing API, built for the Digital Harbor coding exercise (v2).
 
 - **Backend:** Java 21, Spring Boot 4.1, PostgreSQL 16 (`backend/`)
@@ -60,6 +62,8 @@ npm run dev        # http://localhost:3000, proxies /api to http://localhost:808
 ```
 
 ## Test it
+
+GitHub Actions runs every suite below on each push and pull request (`.github/workflows/ci.yml`). It runs the backend unit and end-to-end tests, the frontend type check, unit tests and build, and then the full Docker Compose stack with the Postman collection, Playwright and the randomised API test.
 
 You need **JDK 21, Maven 3.9 and Docker running**.
 

@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (unit + end-to-end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Unit tests, then end-to-end tests against PostgreSQL 16 started by Testcontainers.
+      - run: mvn -B -ntp verify
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: |
+            backend/target/surefire-reports
+            backend/target/failsafe-reports
+
+  frontend:
+    name: Frontend (type check, unit tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  stack:
+    name: Full stack (Docker Compose, Postman, Playwright, API fuzzer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start the stack exactly as the README says
+        run: docker compose up --build -d
+
+      - name: Wait until the backend is ready
+        run: |
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:8080/actuator/health/readiness && curl -sf -o /dev/null http://localhost:3000 && exit 0
+            sleep 2
+          done
+          docker compose logs backend
+          exit 1
+
+      # Runs first: the expected totals assume the fresh demo data.
+      - name: Quote endpoint (Postman collection via Newman)
+        run: npx --yes newman@6 run postman/duck-store-quotes.postman_collection.json
+
+      - name: Browser tests (Playwright)
+        working-directory: frontend
+        env:
+          RANDOM_SEED: ${{ github.run_number }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Randomised API test
+        run: python3 load-test/api_fuzz.py --base http://localhost:8080 --ops 2000 --seed ${{ github.run_number }}
+
+      - name: Server log has no errors
+        run: |
+          docker compose logs backend > backend.log
+          ! grep -E " (ERROR|WARN) " backend.log
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
