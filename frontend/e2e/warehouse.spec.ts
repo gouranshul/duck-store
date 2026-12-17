@@ -42,6 +42,28 @@ async function apiGet(api: APIRequestContext, id: number) {
   return api.get(`/api/v1/ducks/${id}`);
 }
 
+/**
+ * Opens the warehouse on the page that lists this duck (default sort), whatever else is in the
+ * database, so the suite also runs against a well-used warehouse.
+ */
+async function showDuck(page: Page, api: APIRequestContext, id: number) {
+  let index = -1;
+  for (let p = 0; index < 0; p++) {
+    const body = await (await api.get(`/api/v1/ducks?sort=quantity,desc&size=100&page=${p}`)).json();
+    const at = (body.items as { id: number }[]).findIndex((d) => d.id === id);
+    if (at >= 0) index = p * 100 + at;
+    else if (p + 1 >= body.totalPages) throw new Error(`duck ${id} is not listed`);
+  }
+  const target = Math.floor(index / 20);
+  await page.goto('/');
+  await expect(page.getByRole('table')).toBeVisible();
+  for (let p = 0; p < target; p++) {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('.pagination span')).toContainText(`Page ${p + 2} of`);
+  }
+  await expect(page.getByRole('button', { name: `Edit duck ${id}`, exact: true })).toBeVisible();
+}
+
 function rowFor(page: Page, id: number) {
   return page.getByRole('row').filter({ has: page.getByRole('cell', { name: String(id), exact: true }) }).first();
 }
@@ -66,6 +88,7 @@ test('adds a new duck, then merges a second add of the same lot', async ({ page,
 
   await expect(page.getByRole('status')).toContainText(`now 1,000,000 in stock`);
   const id = await idFromStatus(page);
+  await showDuck(page, request, id);
   await expect(rowFor(page, id)).toContainText(formatted(price));
   await expect(rowFor(page, id)).toContainText('1,000,000');
   expect((await (await apiGet(request, id)).json()).quantity).toBe(BIG);
@@ -91,7 +114,7 @@ test('a double click on Add duck adds the ducks once', async ({ page, request })
 test('edits price and quantity; the change survives a reload', async ({ page, request }) => {
   const duck = await apiAdd(request, uniquePrice(), BIG);
   const newPrice = uniquePrice();
-  await page.goto('/');
+  await showDuck(page, request, duck.id);
 
   await page.getByRole('button', { name: `Edit duck ${duck.id}` }).click();
   const dialog = page.getByRole('dialog');
@@ -102,7 +125,7 @@ test('edits price and quantity; the change survives a reload', async ({ page, re
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toContainText(`Saved duck #${duck.id}`);
 
-  await page.reload();
+  await showDuck(page, request, duck.id);
   await expect(rowFor(page, duck.id)).toContainText(formatted(newPrice));
   await expect(rowFor(page, duck.id)).toContainText('999,999');
 });
@@ -110,7 +133,7 @@ test('edits price and quantity; the change survives a reload', async ({ page, re
 test('an edit after someone else changed the duck asks to reload, then saves', async ({ page, request }) => {
   const price = uniquePrice();
   const duck = await apiAdd(request, price, BIG);
-  await page.goto('/');
+  await showDuck(page, request, duck.id);
   await page.getByRole('button', { name: `Edit duck ${duck.id}` }).click();
   const dialog = page.getByRole('dialog');
 
@@ -133,7 +156,7 @@ test('changing a price to one another lot already has is refused on the price fi
   const taken = uniquePrice();
   await apiAdd(request, taken, BIG);
   const duck = await apiAdd(request, uniquePrice(), BIG);
-  await page.goto('/');
+  await showDuck(page, request, duck.id);
 
   await page.getByRole('button', { name: `Edit duck ${duck.id}` }).click();
   const dialog = page.getByRole('dialog');
@@ -145,7 +168,7 @@ test('changing a price to one another lot already has is refused on the price fi
 
 test('deletes only after confirmation, and the duck never comes back', async ({ page, request }) => {
   const duck = await apiAdd(request, uniquePrice(), BIG);
-  await page.goto('/');
+  await showDuck(page, request, duck.id);
 
   await page.getByRole('button', { name: `Delete duck ${duck.id}` }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
