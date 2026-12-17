@@ -79,6 +79,17 @@ npm run test:e2e                  # browser tests against the running stack (doc
 
 Component tests run against an in-memory fake of the API (MSW) that follows the backend's rules; the browser tests use the real thing.
 
+### Randomised testing (against the running stack)
+
+```bash
+python3 load-test/api_fuzz.py --ops 4000 --seed 3            # API: random valid, invalid, retried, stale and concurrent requests
+cd frontend && RANDOM_SEED=7 RANDOM_STEPS=100 npm run test:e2e -- random-session   # UI: a random 100-step session in Chrome
+```
+
+- **`api_fuzz.py`** keeps its own model of what the warehouse must contain and an independently written price calculator. Every response is checked against both: merges, versions, ETags, idempotent replays, reused keys, stale edits, duplicate lots, overflow, listing order and paging, and every quote's lines and total to the cent. It also checks that every error is Problem Details with a `code` and `traceId` and leaks nothing internal, and runs concurrent rounds (40 threads adding to the same lots, 25 requests with one key, 20 edits with one ETag). Python standard library only.
+- **`random-session.spec.ts`** clicks through random adds, merges, double clicks, edits, edits under a concurrent change, deletes (confirmed and cancelled), invalid input, sorting and paging. After every step the table must equal what the API returns, and the browser must not log any unexpected error.
+- A failure prints the seed and the exact request or step, so it can be replayed.
+
 Load test (optional): [`load-test/k6-ducks.js`](load-test/k6-ducks.js) runs concurrent adds and quotes, then checks the merge rule held.
 
 ---
